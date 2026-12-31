@@ -98,6 +98,20 @@ export function recordTranscriptSystemMessage(overlay: TranscriptReadOverlay): v
   }
 }
 
+/** An ERROR_MESSAGE terminates the preceding model attempt; drop its partial assistant output. */
+export function discardTranscriptAssistantAttempt(overlay: TranscriptReadOverlay): void {
+  const { base, appendedTurns } = overlay
+  const total = base.rawTurns.length + appendedTurns.length
+  if (total === 0) {
+    return
+  }
+  const turn = mutableOverlayTurn(overlay, total - 1)
+  if (turn && turn.assistants.length > 0) {
+    turn.assistants = []
+    turn.finalized = undefined
+  }
+}
+
 export function recordTranscriptStep(
   overlay: TranscriptReadOverlay,
   step: DecodedAntigravityStep

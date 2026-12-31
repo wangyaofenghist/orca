@@ -281,6 +281,10 @@ function applyTranscriptLine(
     turnOverlay.recordTranscriptSystemMessage(overlay)
     return null
   }
+  if (parsedRecord.source === 'SYSTEM' && parsedRecord.type === 'ERROR_MESSAGE') {
+    turnOverlay.discardTranscriptAssistantAttempt(overlay)
+    return null
+  }
   const decoded = antigravityDecoder.decodeAntigravityTranscriptRecord(parsedRecord)
   if (!decoded || (decoded.message.role !== 'user' && decoded.message.role !== 'assistant')) {
     return null

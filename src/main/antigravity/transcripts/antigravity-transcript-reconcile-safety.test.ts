@@ -43,7 +43,37 @@ const agySystemMessageLine = (stepIndex: number, text: string, seconds: number) 
     content: text
   })
 
+const agyErrorMessageLine = (stepIndex: number, seconds: number) =>
+  JSON.stringify({
+    step_index: stepIndex,
+    source: 'SYSTEM',
+    type: 'ERROR_MESSAGE',
+    status: 'DONE',
+    error: 'API error (attempt 1): output token limit; discarding attempt',
+    created_at: at(seconds)
+  })
+
 afterEach(cleanupAntigravityReconcileHarnesses)
+
+it('drops a discarded model attempt before retaining its successful retry', async () => {
+  const harness = await setupHarness('session-discarded-retry')
+  await harness.writeTranscript(
+    [
+      agyUserLine(1, 'What is blue?', 1),
+      agyReplyLine(2, 'Blue', 2),
+      agyErrorMessageLine(3, 3),
+      agyReplyLine(4, 'Blue', 4)
+    ],
+    1
+  )
+  const opened = await harness.openAtRest()
+  expect(summarizeConversation(await harness.readItems(opened.journal))).toEqual([
+    'user:What is blue?',
+    'turn:',
+    'assistant:Blue'
+  ])
+  await opened.journal.close()
+})
 
 function summarizeConversation(items: readonly AgentJournalRenderItem[]) {
   return items.map((item) => {
