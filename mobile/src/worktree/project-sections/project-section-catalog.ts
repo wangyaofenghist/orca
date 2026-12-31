@@ -75,12 +75,18 @@ export function buildProjectSectionCatalog(
     LOCAL_EXECUTION_HOST_ID
   )
   const unlisted = new Set(unlistedHostIds)
+  const groupsWithListedRepos = new Set(
+    repos
+      .filter((repo) => repo.projectGroupId && !unlisted.has(getRepoExecutionHostId(repo)))
+      .map((repo) => repo.projectGroupId)
+  )
   return {
     repos: shown(repos),
     grouping: { projects: served.projects, projectHostSetups: served.setups },
     projectGroups: projectGroups.filter(
       (group) =>
-        !unlisted.has(getProjectGroupExecutionHostIdForRows(group, LOCAL_EXECUTION_HOST_ID))
+        !unlisted.has(getProjectGroupExecutionHostIdForRows(group, LOCAL_EXECUTION_HOST_ID)) ||
+        groupsWithListedRepos.has(group.id)
     ),
     // Why: served repos come in the sidebar's header order, cross-host manual order included.
     repoOrder: getLogicalRepoOrderRankById(served.repos.map((repo) => repo.id)),
