@@ -25,6 +25,9 @@ import { sliceAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-
 import { confirmWorkspaceSetupDecision } from '@/lib/workspace/creation/setup/workspace-setup-trust'
 import { pickCheckedSetupApproval } from '../../../../../shared/worktree/creation/approved-setup-hashes'
 import { setupHooksCreateSource } from '../../../../../shared/worktree/setup-hooks-create-source'
+import { tryRuntimeTargetForWorktreeOwner } from '@/store/slices/worktrees/listing/worktree-owner-target'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { toHostSessionPaneKey } from '../../../../../shared/workspace-layout/terminal-surface-id'
 
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
@@ -74,11 +77,11 @@ function getUsableForkBase(
   return branch
 }
 
-export function prepareAgentSessionForkFromPane({
+export async function prepareAgentSessionForkFromPane({
   pane,
   tabId,
   worktreeId
-}: ForkAgentSessionFromPaneArgs): PreparedAgentSessionFork | null {
+}: ForkAgentSessionFromPaneArgs): Promise<PreparedAgentSessionFork | null> {
   const paneKey = makePaneKey(tabId, pane.leafId)
   const state = useAppStore.getState()
   const sourceAgent = resolveTuiAgent(state.agentStatusByPaneKey.get(paneKey)?.agentType)
@@ -87,12 +90,35 @@ export function prepareAgentSessionForkFromPane({
     state.tabsByWorktree[worktreeId]?.find((tab) => tab.id === tabId)?.launchAgent
   )
   const agent = sourceAgent ?? tabAgent
+  const capturedText = readTerminalContextText(pane.terminal)
+  let parentSessionId = sourceStatus?.orcaSessionId
+  if (sourceStatus?.orcaSessionId === null) {
+    const providerSession = sourceStatus.providerSession
+    const target = tryRuntimeTargetForWorktreeOwner(state, worktreeId)
+    if (providerSession && target) {
+      try {
+        const resolved = await callRuntimeRpc(target, 'terminal.agentId', {
+          paneKey: toHostSessionPaneKey(paneKey),
+          worktreeId
+        })
+        const current = useAppStore.getState().agentStatusByPaneKey.get(paneKey)
+        const sameSession =
+          current?.providerSession?.key === providerSession.key &&
+          current?.providerSession?.id === providerSession.id
+        parentSessionId = sameSession
+          ? (current?.orcaSessionId ?? resolved.orcaSessionId)
+          : undefined
+      } catch {
+        // Keep the fork usable when the host cannot answer the retry lookup.
+      }
+    }
+  }
   // This forks context, not the process; xterm capture works for both local and SSH panes.
   const prompt = buildAgentSessionForkPrompt({
-    capturedText: readTerminalContextText(pane.terminal),
+    capturedText,
     sourceLabel: paneKey,
     agentLabel: agent,
-    parentSessionId: sourceStatus?.orcaSessionId,
+    parentSessionId,
     parentProviderSession: sourceStatus?.providerSession
       ? `${sourceStatus.providerSession.key}=${sourceStatus.providerSession.id}`
       : undefined
