@@ -92,7 +92,7 @@ export const GROK_SESSION_OPTION_CATALOG: AgentSessionOptionCatalog = {
     midSession: { kind: 'command', build: (value) => `/model ${String(value)}` }
   },
   // Supply the picker menu for IDs absent from the launch seed; unsupported tiers warn.
-  unknownModelOptions: [grokEffort('xhigh')],
+  unknownModelOptions: [grokEffort('xhigh', 'medium')],
   // Custom BYOK models can advertise max; grok parses it and warns, never fails, where a model lacks it.
   unknownModelLaunchOnlyEfforts: ['max'],
   // Authoritative discovery must retire stale IDs because grok fails launch on them.

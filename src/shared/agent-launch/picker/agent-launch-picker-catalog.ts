@@ -209,15 +209,24 @@ export function agentPickerModelFromCatalogModel(model: CatalogModel): AgentPick
 
 function withLegacyModels(agent: TuiAgent, models: AgentPickerModel[]): AgentPickerModel[] {
   const { legacy, hidden } = classifyAgentModels(agent, models)
-  return legacy.size || hidden.size
-    ? models.map((model) =>
-        hidden.has(model.id)
-          ? { ...model, hidden: true }
-          : legacy.has(model.id)
-            ? { ...model, isLegacy: true }
-            : model
-      )
-    : models
+  return models.map((model) => {
+    const efforts =
+      agent === 'grok' && model.id === 'grok-4.7'
+        ? model.efforts.filter((effort) => effort.value !== 'low')
+        : model.efforts
+    const defaultEffort = efforts.some((effort) => effort.value === model.defaultEffort)
+      ? model.defaultEffort
+      : efforts[0]?.value
+    const normalized =
+      efforts.length !== model.efforts.length || defaultEffort !== model.defaultEffort
+        ? { ...model, efforts, defaultEffort }
+        : model
+    return hidden.has(model.id)
+      ? { ...normalized, hidden: true }
+      : legacy.has(model.id)
+        ? { ...normalized, isLegacy: true }
+        : normalized
+  })
 }
 
 // A composed CLI id (Cursor's) names every part, so picking one records the others as shown.
