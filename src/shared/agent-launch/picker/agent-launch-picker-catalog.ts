@@ -219,7 +219,11 @@ function withLegacyModels(agent: TuiAgent, models: AgentPickerModel[]): AgentPic
       : efforts[0]?.value
     const normalized =
       efforts.length !== model.efforts.length || defaultEffort !== model.defaultEffort
-        ? { ...model, efforts, defaultEffort }
+        ? {
+            ...model,
+            efforts,
+            ...(defaultEffort !== undefined ? { defaultEffort } : { defaultEffort: undefined })
+          }
         : model
     return hidden.has(model.id)
       ? { ...normalized, hidden: true }
